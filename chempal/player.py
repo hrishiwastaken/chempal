@@ -79,9 +79,10 @@ class ReactionPlayer:
 
     def _arrow(self, flow, d):
         target = flow.aim_at or flow.target
-        start, end = d.anchor(flow.source), d.anchor(target)
+        incoming = flow.automatic and flow.aim_at is None
+        start, end = d.anchor(flow.source), d.anchor(target, incoming=incoming)
         a = d.anchor(flow.source, toward=end)
-        b = d.anchor(target, toward=start)
+        b = d.anchor(target, toward=start, incoming=incoming)
         return ElectronArrow(a, b, flow.electrons, flow.bend * self.scale,
                              theme=self.theme, color=flow.color)
 
@@ -89,6 +90,8 @@ class ReactionPlayer:
         particles = []
         for f, arrow in zip(flows, arrows):
             direction = f.source.direction if f.source.direction is not None else 0
+            if f.source.index is not None:
+                direction = self.diagram._pair_bearings[f.source.key]
             dots = ElectronDots(f.electrons, direction,
                                 theme=self.theme, color=f.color or self.theme.accent)
             dots.scale(self.scale * 1.28).move_to(arrow.path.get_start())
@@ -99,7 +102,7 @@ class ReactionPlayer:
         for f in flows:
             src = f.source
             if f.automatic and src.kind in ("pair", "radical"):
-                self.diagram.parts[src.kind, src.a, src.direction].set_opacity(0)
+                self.diagram.parts[src.key].set_opacity(0)
         self.scene.play(*(MoveAlongPath(dots, arrow.path)
                           for dots, arrow in zip(particles, arrows)), run_time=travel_time)
         return particles
@@ -124,10 +127,19 @@ class ReactionPlayer:
         self.diagram.remove(*old_parts.values()).add(*new_parts.values())
         self.diagram.parts = new.parts
         self.diagram.elements = new.elements
+        self.diagram._model = new._model
+        self.diagram._pair_bearings = new._pair_bearings
 
     def step(self, step: Step, *, draw_time=0.65, travel_time=0.85,
-             change_time=0.85, hold=0.55, effects=()):
-        """Show concurrent flows, animate the graph edit, then hold the product."""
+             change_time=0.85, hold=0.55, effects=(), stagger: bool | None = None,
+             arrow_hold=0.65):
+        """Preview electron flows, then animate their shared product.
+
+        Labels enable sequential playback by default. Set stagger explicitly to
+        choose sequential or simultaneous playback.
+        """
+        if not np.isfinite(arrow_hold) or arrow_hold < 0:
+            raise ValueError("arrow_hold must be nonnegative and finite")
         after = step.apply(self.state)
         placement = self._placement()
         new = self._diagram(after).apply_points_function_about_point(placement, about_point=ORIGIN)
@@ -138,8 +150,23 @@ class ReactionPlayer:
         effects = tuple(effects)
         if effects:
             self.scene.play(*(effect.draw() for effect in effects), run_time=draw_time)
-        particles = (self._animate_flows(step.flows, arrows, placement, draw_time, travel_time)
-                     if arrows else [])
+        if stagger is None:
+            stagger = any(flow.label for flow in step.flows)
+        particles = []
+        if stagger:
+            caption = step.label
+            for flow, arrow in zip(step.flows, arrows):
+                label = flow.label or step.label
+                if label != caption:
+                    self._caption(label)
+                    caption = label
+                particles.extend(self._animate_flows([flow], [arrow], placement, draw_time, travel_time))
+                if arrow_hold:
+                    self.scene.wait(arrow_hold)
+            if caption != step.label:
+                self._caption(step.label)
+        elif arrows:
+            particles = self._animate_flows(step.flows, arrows, placement, draw_time, travel_time)
         moving = any(a.pos != after.atoms[k].pos for k, a in self.state.atoms.items())
         if moving and (step.flows or self.state.bonds.keys() != after.bonds.keys()):
             # Form the product at the reaction site before moving its fragments.

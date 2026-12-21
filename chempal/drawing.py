@@ -11,7 +11,7 @@ from manim import (
     VectorizedPoint, VGroup, Write,
 )
 
-from .model import Molecule, Site, angle, point
+from .model import Atom, Molecule, Site, angle, pair, point
 
 
 @dataclass(frozen=True)
@@ -95,6 +95,9 @@ class Element(VGroup):
     def __init__(self, symbol, *, pairs=(), radicals=(), charge=0, charge_at="UR",
                  color=None, theme=DEFAULT):
         super().__init__()
+        spec = Atom(symbol, (0, 0), charge=charge, pairs=pairs, radicals=radicals,
+                    charge_at=charge_at)
+        pairs, charge_at = spec._electron_layout()
         self.label = (Text(symbol, font=theme.font, font_size=theme.font_size,
                            weight="BOLD", color=color or theme.elements.get(symbol, theme.ink))
                       if symbol else VectorizedPoint())
@@ -103,8 +106,8 @@ class Element(VGroup):
         self.sites = {}
         self.charge_mark = None
         spacing = theme.font_size / 37
-        for kind, directions, count in (("pair", pairs, 2), ("radical", radicals, 1)):
-            for d in (directions,) if isinstance(directions, str) else directions:
+        for kind, directions, count in (("pair", pairs, 2), ("radical", spec.radicals, 1)):
+            for d in directions:
                 v = unit(d)
                 dots = ElectronDots(count, d, theme=theme)
                 dots.move_to(v * (edge_distance(self.label, v) + 0.16 * spacing))
@@ -164,16 +167,29 @@ class Diagram(VGroup):
         self.unit_scale = scale
         self.parts = {}
         self.elements = {}
+        self._model = mol.copy()
+        self._pair_bearings = {}
         for name, a in mol.atoms.items():
-            el = Element(a.symbol, pairs=a.pairs, radicals=a.radicals, charge=a.charge,
-                         charge_at=a.charge_at, color=a.color, theme=theme)
+            if "auto" in a.pairs or a.charge_at == "auto":
+                bearings, charge_at = mol._electron_layout(name)
+            else:
+                bearings, charge_at = a.pairs, a.charge_at
+            el = Element(a.symbol, pairs=bearings, radicals=a.radicals, charge=a.charge,
+                         charge_at=charge_at, color=a.color, theme=theme)
             el.shift(xyz(a.pos))
             self.elements[name] = el
             self.parts["atom", name] = el.label
             if el.charge_mark is not None:
                 self.parts["charge", name] = el.charge_mark
-            for (kind, d), dots in el.sites.items():
-                self.parts[kind, name, d] = dots
+            slot = 0
+            for choice, bearing in zip(a.pairs, bearings):
+                key = pair(name, choice, index=slot if choice == "auto" else 0).key
+                self.parts[key] = el.sites["pair", bearing]
+                self._pair_bearings[key] = bearing
+                if choice == "auto":
+                    slot += 1
+            for bearing in a.radicals:
+                self.parts["radical", name, bearing] = el.sites["radical", bearing]
         for key, link in mol.bonds.items():
             a, b = self.elements[link.a].label, self.elements[link.b].label
             v = normalized(b.get_center() - a.get_center())
@@ -188,7 +204,7 @@ class Diagram(VGroup):
     def _gap(self, label, v):
         return 0 if isinstance(label, VectorizedPoint) else edge_distance(label, v) + 0.105
 
-    def anchor(self, site: Site, toward=None):
+    def anchor(self, site: Site, toward=None, *, incoming=False):
         """Locate a dot, atom edge or bond midpoint, including a prospective bond."""
         label = self.elements[site.a].label
         center = label.get_center()
@@ -199,10 +215,17 @@ class Diagram(VGroup):
             return (center + self.elements[site.b].label.get_center()) / 2
         if site.kind == "atom" and site.direction is None and toward is None:
             return center
-        dots = self.parts.get((site.kind, site.a, site.direction))
+        automatic_pair = site.kind == "pair" and site.index is not None
+        dots = self.parts.get(site.key) if site.kind in ("pair", "radical") else None
+        if incoming and automatic_pair:
+            dots = None
         if dots is not None:
             return dots.get_center()
-        v = unit(site.direction) if site.direction is not None else normalized(toward - center)
+        bearing = site.direction
+        if automatic_pair:
+            bearings, _ = self._model._electron_layout(site.a, extra_pair=True)
+            bearing = bearings[-1]
+        v = unit(bearing) if bearing is not None else normalized(toward - center)
         return center + v * (edge_distance(label, v) + 0.16 * self.unit_scale)
 
     def draw(self):

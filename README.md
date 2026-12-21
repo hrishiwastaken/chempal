@@ -11,7 +11,7 @@ Use Python 3.11 or newer. The example videos were tested on Python 3.12 with Man
 To install from the release wheel, run this from the project folder.
 
 ```powershell
-python -m pip install dist/chempal-0.2.0-py3-none-any.whl
+python -m pip install dist/chempal-0.3.0-py3-none-any.whl
 ```
 
 For development and running the bundled examples, install in editable mode. Skip the first command if you already have a virtual environment.
@@ -64,9 +64,20 @@ Use `player.play(step1, step2, step3)` for a sequence. Use `player.show()` for a
 | Choose a single bond style | `style="solid"`, `"dashed"`, `"wedge"`, `"hashed"` or `"dative"` |
 | Draw a skeletal ring | `Molecule().ring("abcdef", orders=[2, 1] * 3)` |
 | Add a fragment | `m.add(fragment, offset=(3, 0), prefix="right_")` |
+| Attach and bond a group | `m.attach("c1", "h1", "H", angle=120, length=1.25)` |
+| Fuse a ring along an existing bond | `m.fuse("a", "b", ["g", "h", "i"], side="auto")` |
+| Move one disconnected fragment | `m.shift_component("leaving_group", (2, -0.5))` |
 | Style a scene | `ReactionPlayer(self, m, theme=Theme(electron="#FFD478"), offset=(0, -0.3), scale=1.1)` |
 
 Coordinates use Manim units. Angles are counterclockwise from the positive x axis. Use degrees or `R UR U UL L DL D DR`. The `charge_at` option moves a charge away from a nearby bond or lone pair. A wedge widens from the first atom to the second. A dative arrow points toward the second atom.
+
+`ring()` places the first ID at `start_angle` and continues counterclockwise. The older `rotation` option also sets the starting angle. `fuse()` keeps the shared bond and walks from `bond_b` through the new IDs back to `bond_a`. Its default picks the side with more clearance from existing atoms. Set `side="left"` or `side="right"` relative to the direction from `bond_a` to `bond_b`. Optional `orders` apply to the new edges in traversal order.
+
+### Automatic lone pairs and charges
+
+Use `pairs=2` for two automatic lone pairs and `charge_at="auto"` to place a visible formal charge. ChemPal finds open angular gaps around bonds, nearby atoms, and existing electron marks whenever it draws a structure or reaction intermediate. You can mix fixed and automatic lone pairs with `pairs=("U", "auto")`. The angular layout is a heuristic for 2D diagrams, so use explicit angles when you need exact placement.
+
+`pair("o")` selects the first automatic lone pair. Use `pair("o", index=1)` for the second and `pair("o", "U")` for a fixed pair. As the target of `transfer()`, `pair("o")` creates a new automatic pair. Pair counts and formal charge stay under your control through the atom definitions and transfers.
 
 ## Choose a preset
 
@@ -102,9 +113,78 @@ accept = (
 
 - `pair(id, direction)`, `radical(id, direction)`, `bond(a, b)` and `atom(id, direction=None)` specify endpoints. An atom endpoint represents implicit electrons. Use a pair or radical endpoint to change visible dots.
 - `transfer()` moves two electrons by default. Set `electrons=1` for a fishhook. Two single-electron transfers can split or form one bond in the same step. Set `aim_at` to direct the arrowhead independently of the resulting electron location.
-- `arrow()` draws a flow without changing the structure. Combine it with explicit `.edit()`, `.bond()`, `.unbond()`, `.move()` and `.shift(["id1", "id2"], (dx, dy))` changes. Explicit changes run after automatic transfers.
-- The player accepts `draw_time`, `travel_time`, `change_time` and `hold` in seconds on `step()` and `play()`. Pass `captions=False` to the player for your own text.
+- `arrow()` draws a flow without changing the structure. It accepts the same `aim_at` and `label` options as `transfer()`. Combine it with explicit edits when needed.
+- Explicit changes run after automatic transfers, in the order you add them. Use `.move_relative("h", "c", angle=120)` to move an existing atom. Use `.shift_component("leaving", (2, 0))` after a bond breaks to translate the fragment containing `leaving`.
+- The player accepts `draw_time`, `travel_time`, `change_time`, `arrow_hold` and `hold` in seconds on `step()` and `play()`. Pass `captions=False` to the player for your own text.
 - Use `player.diagram.elements["o1"]` for an element group or `player.diagram.anchor(pair("o1", "U"))` for its lone-pair position. Fetch fresh references after each step.
+
+### Teach one arrow at a time
+
+Pass `stagger=True` to show the arrows in order while keeping the starting structure on screen. Earlier arrows remain visible until ChemPal animates the shared product. Set `arrow_hold` for the pause after each preview. Supplying a per-arrow `label` enables sequential playback by default. Set `stagger=False` to play arrows simultaneously and show the step caption only.
+
+```python
+addition = (
+    Step("Carbonyl addition")
+    .transfer(pair("donor"), bond("donor", "c"), aim_at=atom("c"),
+              label="The lone pair attacks carbon")
+    .transfer(bond("c", "o"), pair("o"), label="The π electrons move onto oxygen")
+)
+player.step(addition, stagger=True, arrow_hold=1.0)
+```
+
+See [the mechanism authoring examples](examples/mechanism_authoring.py) for a runnable carbonyl addition and fused-ring diagram.
+
+### Mechanism API signatures
+
+```python
+# Molecule methods
+atom(name, symbol, pos=(0, 0), **kwargs)  # charge=0, pairs=(), radicals=(), charge_at="UR", color=None
+bond(a, b, order=1, style="solid")
+edit(name, **changes)
+unbond(a, b)
+shift(offset, names=None)
+add(other, offset=(0, 0), prefix="")
+relative_position(anchor_id, *, angle="R", length=1.5)
+attach(anchor_id, new_id, label, *, angle="R", length=1.5,
+       order=1, style="solid", **atom_options)
+move_relative(name, anchor_id, *, angle="R", length=1.5)
+ring(names, center=(0, 0), radius=1.35, rotation=0, symbol="", orders=None,
+     *, start_angle=None)
+fuse(bond_a, bond_b, new_ids, *, side="auto", symbol="", orders=None)
+component(seed_id)
+shift_component(seed_id, offset)
+
+# Sites and steps
+atom(name, at=None)  # module-level site function
+pair(name, at="auto", *, index=0)
+radical(name, at)
+bond(a, b)  # module-level site function
+Step(label="")
+Step.transfer(source, target, electrons=2, bend=0.8, color=None, *, aim_at=None, label="")
+Step.arrow(source, target, electrons=2, bend=0.8, color=None, *, aim_at=None, label="")
+Step.edit(name, **changes)
+Step.move(name, pos)
+Step.move_relative(name, anchor_id, *, angle="R", length=1.5)
+Step.shift(names, offset)
+Step.shift_component(seed_id, offset)
+Step.bond(a, b, order=1, style="solid")
+Step.unbond(a, b)
+Step.apply(before)
+
+# Drawing and playback. DEFAULT is ChemPal's built-in Theme instance.
+Diagram(mol, *, theme=DEFAULT, scale=1.0, offset=(0, 0))
+Element(symbol, *, pairs=(), radicals=(), charge=0, charge_at="UR", color=None, theme=DEFAULT)
+ElectronArrow(start, end, electrons=2, bend=0.8, *, theme=DEFAULT, color=None)
+ReactionArrow(condition="", *, reversible=False, length=2.1, theme=DEFAULT)
+ReactionPlayer(scene, molecule, *, theme=DEFAULT, offset=(0, 0), scale=1.0, captions=True)
+ReactionPlayer.draw(run_time=1.6)
+ReactionPlayer.show()
+ReactionPlayer.highlight(*names, run_time=0.8)
+ReactionPlayer.step(step, *, draw_time=0.65, travel_time=0.85, change_time=0.85,
+                    hold=0.55, effects=(), stagger=None, arrow_hold=0.65)
+ReactionPlayer.play(*steps, **timing)
+ReactionPlayer.clear(run_time=0.5)
+```
 
 ## Standalone Manim objects
 

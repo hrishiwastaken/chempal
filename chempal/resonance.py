@@ -1,4 +1,5 @@
 """Side-by-side resonance contributors and an optional hybrid view."""
+from collections import Counter
 from dataclasses import replace
 
 import numpy as np
@@ -66,9 +67,12 @@ class ResonanceForms(VGroup):
         for key, atom in base.atoms.items():
             choices = [form.atoms[key] for _, form in active]
             mean_charge = float(sum(w * form.atoms[key].charge for w, form in active))
-            changes = {field: tuple(site for site in getattr(atom, field)
-                                    if all(site in getattr(other, field) for other in choices))
-                       for field in ("pairs", "radicals")}
+            changes = {}
+            for field in ("pairs", "radicals"):
+                common = Counter(getattr(atom, field))
+                for other in choices[1:]:
+                    common &= Counter(getattr(other, field))
+                changes[field] = tuple(common.elements())
             if any(other.charge != atom.charge for other in choices):
                 changes["charge"] = 0
                 if abs(mean_charge) > 1e-7:
@@ -86,10 +90,10 @@ class ResonanceForms(VGroup):
             dash = ChemicalBond(a + side, b + side, style="dashed", theme=dashed_theme)
             result.add(dash.set_opacity(min(1, 0.36 + 0.95 * magnitude)))
         for key, charge in partial.items():
-            a = base.atoms[key]
             label = view.elements[key].label
+            _, charge_angle = base._electron_layout(key)
             mark = Text("δ+" if charge > 0 else "δ−", font=self.theme.font,
                         font_size=self.theme.font_size * 0.53, color=self.theme.accent)
-            mark.next_to(label, unit(a.charge_at), buff=0.07)
+            mark.next_to(label, unit(charge_angle), buff=0.07)
             result.add(mark)
         return result
