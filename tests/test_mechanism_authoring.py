@@ -95,6 +95,25 @@ def test_visual_arrow_accepts_labels_and_aiming_without_applying_changes():
     assert preview.apply(before).bonds == before.bonds
 
 
+def test_visual_arrow_ends_at_aim_at_in_the_diagram():
+    class Demo(Scene):
+        def construct(self):
+            before, _ = carbonyl_addition()
+            player = ReactionPlayer(self, before)
+            source = pair("hydroxide")
+            target = bond("hydroxide", "carbonyl")
+            aim = atom("carbonyl", "UL")
+            preview = Step().arrow(source, target, aim_at=aim)
+            diagram = player.diagram
+            arrow = player._arrow(preview.flows[0], diagram)
+            np.testing.assert_allclose(arrow.path.get_start(), diagram.anchor(source))
+            np.testing.assert_allclose(arrow.path.get_end(), diagram.anchor(aim))
+            assert not np.allclose(arrow.path.get_end(), diagram.anchor(target))
+
+    with tempconfig({"dry_run": True, "progress_bar": "none", "verbosity": "ERROR"}):
+        Demo(skip_animations=True).render()
+
+
 @pytest.mark.parametrize(("stagger", "labels", "flow_counts"), [
     (None, True, [1, 1]),
     (True, False, [1, 1]),

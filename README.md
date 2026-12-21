@@ -2,27 +2,68 @@
 
 ChemPal is a [Manim Community](https://www.manim.community/) toolkit for animating chemistry. Give atoms stable IDs, draw the starting structure, then animate electron flow, bond changes, and movement in the same Manim scene. Build a mechanism one arrow at a time or show concerted arrows together.
 
-[PyPI](https://pypi.org/project/chempal/) · [Releases and demo videos](https://github.com/hrishiwastaken/chempal/releases) · [Changelog](CHANGELOG.md) · [MIT License](LICENSE)
+[PyPI](https://pypi.org/project/chempal/) · [Releases and demo videos](https://github.com/hrishiwastaken/chempal/releases) · [Changelog](https://github.com/hrishiwastaken/chempal/blob/main/CHANGELOG.md) · [MIT License](https://github.com/hrishiwastaken/chempal/blob/main/LICENSE)
 
-| What you want to show | Example scenes |
-| --- | --- |
-| Electron flow, charges, radicals, and equilibrium | [reactions.py](examples/reactions.py) |
-| Annotated arrows, automatic lone pairs, and fused rings | [mechanism_authoring.py](examples/mechanism_authoring.py) |
-| Stereochemistry, inversion, and ligand attachment | [geometry.py](examples/geometry.py) |
-| Crystal fields, hybridization, and absorption spectra | [electronic.py](examples/electronic.py) |
-| Hydration, orbital shapes, and electronic effects | [interactions.py](examples/interactions.py) |
+| SN2 substitution | Arrow-by-arrow playback | Fused ring layout |
+| :---: | :---: | :---: |
+| ![Hydroxide attacks methyl bromide as bromide leaves](https://raw.githubusercontent.com/hrishiwastaken/chempal/main/docs/previews/sn2.gif) | ![Two electron-flow arrows play in order before the structure changes](https://raw.githubusercontent.com/hrishiwastaken/chempal/main/docs/previews/sequential-arrows.gif) | ![A five-membered ring is drawn along an existing shared bond](https://raw.githubusercontent.com/hrishiwastaken/chempal/main/docs/previews/fused-rings.gif) |
 
 ## Quick start
 
 Use Python 3.11 or newer. The examples were tested on Python 3.12 with Manim Community 0.20.1 and the Cairo renderer. ChemPal installs a compatible Manim version, and the included scenes use Pango text and Unicode labels.
 
-```powershell
+```sh
 python -m pip install chempal
 ```
 
-The arrow-by-arrow examples use ChemPal 0.3.0. You can also download its wheel from [the 0.3.0 release](https://github.com/hrishiwastaken/chempal/releases/tag/v0.3.0) and install it with `python -m pip install ./chempal-0.3.0-py3-none-any.whl`.
+Save this self-contained scene as `quickstart.py`.
 
-To develop ChemPal or run the bundled examples, clone this repository and use an editable install. Run the following commands in PowerShell from the checkout.
+```python
+from manim import Scene
+
+from chempal import Molecule, ReactionPlayer, presets
+
+
+class ChlorineHomolysis(Scene):
+    def construct(self):
+        chlorine = (
+            Molecule()
+            .atom("left", "Cl", (-1.4, 0), pairs=("U", "L", "D"))
+            .atom("right", "Cl", (1.4, 0), pairs=("U", "R", "D"))
+            .bond("left", "right")
+        )
+        split = (
+            presets.homolysis("left", "right", label="Light splits the Cl–Cl bond")
+            .move("left", (-2.4, 0))
+            .move("right", (2.4, 0))
+        )
+        ReactionPlayer(self, chlorine).draw().step(split, hold=1.5)
+```
+
+From the folder containing `quickstart.py`, render the scene with the same Python you used to install ChemPal.
+
+```sh
+python -m manim -ql quickstart.py ChlorineHomolysis
+```
+
+With the default Manim settings, find the video at `media/videos/quickstart/480p15/ChlorineHomolysis.mp4`. You can also [view the quickstart file](https://github.com/hrishiwastaken/chempal/blob/main/examples/quickstart.py) or [download a wheel from GitHub Releases](https://github.com/hrishiwastaken/chempal/releases).
+
+## Render the included examples
+
+These commands run from the repository root with ChemPal 0.3.0 or newer.
+
+| Mechanism | Render command | Scope |
+| --- | --- | --- |
+| SN2 | `python -m manim -qm examples/reactions.py Substitution` | Backside attack on methyl bromide. [OpenStax](https://openstax.org/books/organic-chemistry/pages/11-2-the-sn2-reaction) |
+| E2 | `python -m manim -qm examples/organic_mechanisms.py E2Elimination` | Ethoxide promotes elimination from 2-bromopropane. The drawing shows the reacting hydrogen and bromine in an anti-periplanar arrangement. [OpenStax](https://openstax.org/books/organic-chemistry/pages/11-8-the-e2-reaction-and-the-deuterium-isotope-effect) |
+| Cannizzaro | `python -m manim -qm examples/organic_mechanisms.py Cannizzaro` | Benzaldehyde disproportionation with hydride transfer between the two partners. [OpenStax](https://openstax.org/books/organic-chemistry/pages/19-12-biological-reductions) |
+| Aldol addition | `python -m manim -qm examples/organic_mechanisms.py AldolAddition` | A carbon-centered ethanal enolate contributor adds to ethanal, followed by protonation to form the β-hydroxy aldehyde. [OpenStax](https://openstax.org/books/organic-chemistry/pages/23-1-carbonyl-condensations-the-aldol-reaction) |
+
+More examples cover [redox, radicals, and equilibrium](https://github.com/hrishiwastaken/chempal/blob/main/examples/reactions.py), [stereochemistry and ligand attachment](https://github.com/hrishiwastaken/chempal/blob/main/examples/geometry.py), [crystal fields and spectra](https://github.com/hrishiwastaken/chempal/blob/main/examples/electronic.py), and [electronic effects and hydration](https://github.com/hrishiwastaken/chempal/blob/main/examples/interactions.py).
+
+## Development
+
+Clone the repository and use an editable install. Run the following commands in PowerShell from the checkout.
 
 ```powershell
 python -m venv .venv
@@ -142,7 +183,7 @@ addition = (
 player.step(addition, stagger=True, arrow_hold=1.0)
 ```
 
-See [the mechanism authoring examples](examples/mechanism_authoring.py) for a runnable carbonyl addition and fused-ring diagram.
+See [the mechanism authoring examples](https://github.com/hrishiwastaken/chempal/blob/main/examples/mechanism_authoring.py) for a runnable carbonyl addition and fused-ring diagram.
 
 ### Mechanism API signatures
 
@@ -234,11 +275,11 @@ self.play(curve.draw())
 self.play(curve.trace(), run_time=4)
 ```
 
-`Diagram`, `ElectronDots`, `ChemicalBond` and `ReactionArrow` are also available individually. See [the example scenes](examples/reactions.py) for substitution, ionic redox, a two-step radical cycle, an energy profile and an equilibrium equation.
+`Diagram`, `ElectronDots`, `ChemicalBond` and `ReactionArrow` are also available individually. See [the example scenes](https://github.com/hrishiwastaken/chempal/blob/main/examples/reactions.py) for substitution, ionic redox, a two-step radical cycle, an energy profile and an equilibrium equation.
 
 ## Stereochemistry and geometry
 
-The [geometry scenes](examples/geometry.py) run in an ordinary Manim `Scene`. Choose a rotation or reflection in three dimensions. ChemPal projects the coordinates onto the screen, uses depth to draw nearer bonds thicker and keeps labels upright. Coordinates along positive z point toward the viewer.
+The [geometry scenes](https://github.com/hrishiwastaken/chempal/blob/main/examples/geometry.py) run in an ordinary Manim `Scene`. Choose a rotation or reflection in three dimensions. ChemPal projects the coordinates onto the screen, uses depth to draw nearer bonds thicker and keeps labels upright. Coordinates along positive z point toward the viewer.
 
 ```python
 from chempal import Inversion, MolecularGeometry, alkene, bent_domains, rotation
@@ -277,7 +318,7 @@ Use `LP` for a lone pair. The readout shows the 3D angle in degrees. A projected
 
 ## Hybridization, ligand attachment and crystal fields
 
-See [electronic.py](examples/electronic.py) for full scenes. Play `self.play(h.generate())` after adding `h = Hybridization("sp3")` to transform s and p lobes into hybrid orbitals. Supported inputs are `sp`, `sp2` and `sp3`. The lobe drawings show the axes and phases schematically.
+See [electronic.py](https://github.com/hrishiwastaken/chempal/blob/main/examples/electronic.py) for full scenes. Play `self.play(h.generate())` after adding `h = Hybridization("sp3")` to transform s and p lobes into hybrid orbitals. Supported inputs are `sp`, `sp2` and `sp3`. The lobe drawings show the axes and phases schematically.
 
 ```python
 from chempal import CoordinationSphere, CrystalField, Hybridization
@@ -345,7 +386,7 @@ self.play(assembly.draw())
 self.play(contact.draw(), assembly.approach("water.o", "ion.na", distance=1.8))
 ```
 
-Use `assembly.fragments["water"]` as a regular Manim mobject in `.animate`, `MoveAlongPath`, groups, or custom updaters. The [hydration and micelle examples](examples/interactions.py) use these same primitives. For micelles, the scene places the surfactant tails toward the oil and the heads toward the water. [OpenStax, Soap](https://openstax.org/books/organic-chemistry/pages/27-2-soap)
+Use `assembly.fragments["water"]` as a regular Manim mobject in `.animate`, `MoveAlongPath`, groups, or custom updaters. The [hydration and micelle examples](https://github.com/hrishiwastaken/chempal/blob/main/examples/interactions.py) use these same primitives. For micelles, the scene places the surfactant tails toward the oil and the heads toward the water. [OpenStax, Soap](https://openstax.org/books/organic-chemistry/pages/27-2-soap)
 
 ### Orbitals and electron configurations
 

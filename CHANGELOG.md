@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.3.1
+
+- Packaged the updated README with GitHub links that work from PyPI.
+- Added GitHub links for the repository, documentation, issues, and changelog to the distribution metadata.
+- Added three looping previews, a standalone quickstart scene, and launch keywords.
+- Documented the SN2 scene and added runnable E2, Cannizzaro, and aldol addition scenes.
+
 ## 0.3.0
 
 - Added sequential electron flow previews and per-arrow captions inside a single reaction step.
