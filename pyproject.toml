@@ -16,8 +16,11 @@ dependencies = ["manim>=0.19,<0.21"]
 test = ["pytest>=8"]
 
 [project.urls]
-Documentation = "https://pypi.org/project/chempal/#description"
-"Source Distribution" = "https://pypi.org/project/chempal/#files"
+Homepage = "https://github.com/hrishiwastaken/chempal"
+Documentation = "https://github.com/hrishiwastaken/chempal#readme"
+Repository = "https://github.com/hrishiwastaken/chempal"
+Issues = "https://github.com/hrishiwastaken/chempal/issues"
+Changelog = "https://github.com/hrishiwastaken/chempal/blob/main/CHANGELOG.md"
 
 [tool.setuptools]
 packages = ["chempal"]

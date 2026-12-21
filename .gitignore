@@ -1,0 +1,12 @@
+.venv/
+.venv*/
+.pypi-check/
+__pycache__/
+*.egg-info/
+.pytest_cache/
+media/
+build/
+dist/
+*.pyc
+/ChemPal-source.zip
+/ChemPal.mp4

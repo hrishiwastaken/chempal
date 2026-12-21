@@ -1,20 +1,28 @@
 # ChemPal
 
-ChemPal is distributed under the [MIT License](LICENSE).
+ChemPal is a [Manim Community](https://www.manim.community/) toolkit for animating chemistry. Give atoms stable IDs, draw the starting structure, then animate electron flow, bond changes, and movement in the same Manim scene. Build a mechanism one arrow at a time or show concerted arrows together.
 
-ChemPal is a Manim Community toolkit for Lewis structures, reaction mechanisms, projected 3D stereochemistry, coordination compounds and spectroscopy. Give atoms stable IDs, draw the starting structure, then play reaction steps. Flows in one step happen together. The product of one step becomes the input to the next.
+[PyPI](https://pypi.org/project/chempal/) · [Releases and demo videos](https://github.com/hrishiwastaken/chempal/releases) · [Changelog](CHANGELOG.md) · [MIT License](LICENSE)
+
+| What you want to show | Example scenes |
+| --- | --- |
+| Electron flow, charges, radicals, and equilibrium | [reactions.py](examples/reactions.py) |
+| Annotated arrows, automatic lone pairs, and fused rings | [mechanism_authoring.py](examples/mechanism_authoring.py) |
+| Stereochemistry, inversion, and ligand attachment | [geometry.py](examples/geometry.py) |
+| Crystal fields, hybridization, and absorption spectra | [electronic.py](examples/electronic.py) |
+| Hydration, orbital shapes, and electronic effects | [interactions.py](examples/interactions.py) |
 
 ## Quick start
 
-Use Python 3.11 or newer. The example videos were tested on Python 3.12 with Manim Community 0.20.1 and the Cairo renderer. Labels use Pango text and Unicode, so the included scenes do not need LaTeX.
-
-To install from the release wheel, run this from the project folder.
+Use Python 3.11 or newer. The examples were tested on Python 3.12 with Manim Community 0.20.1 and the Cairo renderer. ChemPal installs a compatible Manim version, and the included scenes use Pango text and Unicode labels.
 
 ```powershell
-python -m pip install dist/chempal-0.3.0-py3-none-any.whl
+python -m pip install chempal
 ```
 
-For development and running the bundled examples, install in editable mode. Skip the first command if you already have a virtual environment.
+The arrow-by-arrow examples use ChemPal 0.3.0. You can also download its wheel from [the 0.3.0 release](https://github.com/hrishiwastaken/chempal/releases/tag/v0.3.0) and install it with `python -m pip install ./chempal-0.3.0-py3-none-any.whl`.
+
+To develop ChemPal or run the bundled examples, clone this repository and use an editable install. Run the following commands in PowerShell from the checkout.
 
 ```powershell
 python -m venv .venv
@@ -23,6 +31,8 @@ python -m venv .venv
 ```
 
 Manim writes that video to `media/videos/reactions/720p30/Substitution.mp4`. Use `-ql` for fast previews, `-qh` for 1080p or `-a` in place of the scene name for every example. To run the tests, use `.\.venv\Scripts\python.exe -m pytest -q`.
+
+When reporting a problem, include a small reproducible scene and the versions of Python, ChemPal, and Manim you used. [GitHub issues](https://github.com/hrishiwastaken/chempal/issues)
 
 ## First mechanism
 
