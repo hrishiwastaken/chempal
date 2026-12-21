@@ -6,6 +6,7 @@ from manim import (
     Arrow, Create, Dot, FadeIn, Line, Text, VGroup, UpdateFromAlphaFunc,
 )
 
+from ._compat import layer
 from .drawing import DEFAULT, ElectronArrow, _Draw, normalized, perpendicular
 from .model import Flow, Site, atom
 
@@ -30,10 +31,10 @@ class _Annotation(VGroup):
         super().__init__()
         self._diagram = ref(diagram)
         self.theme = theme or diagram.theme
-        self.set_z_index(8)
+        layer(self, 8)
 
     def _listen(self):
-        self.set_z_index(8)
+        layer(self, 8)
         self.add_updater(self._update, call_updater=True)
 
     @staticmethod

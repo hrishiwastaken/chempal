@@ -3,9 +3,10 @@ from __future__ import annotations
 
 import numpy as np
 from manim import (
-    Circle, DecimalNumber, Line, RIGHT, Text, UpdateFromAlphaFunc, VGroup, VMobject,
+    Circle, DecimalNumber, Line, RIGHT, Text, UpdateFromAlphaFunc, VGroup,
 )
 
+from ._compat import curve, layer, order_layers
 from .drawing import DEFAULT, ElectronDots
 from .model import Molecule
 
@@ -131,7 +132,7 @@ class MolecularGeometry(VGroup):
             diff = np.array([dx, dy, 0]) * self.radius * self.lengths[i] * scale
             dist = np.linalg.norm(diff)
             node.move_to(origin + diff)
-            node.set_z_index(10 + depth * 5)
+            layer(node, 10 + depth * 5)
             v = diff / max(dist, 1e-9)
             start = origin + v * self.core.width / 2
             end = origin + diff - v * node.width / 2
@@ -140,8 +141,9 @@ class MolecularGeometry(VGroup):
             lp = self.labels[i] == "LP"
             link.set_stroke(width=(1.6 if lp else 5 + 2.8 * depth) * scale,
                             opacity=self.strengths[i] * (0.38 if lp else 1) * visible)
-            link.set_z_index(2 + depth)
-        self.core.set_z_index(10)
+            layer(link, 2 + depth)
+        layer(self.core, 10)
+        order_layers(self)
         return self
 
     def angle(self, i, j):
@@ -160,7 +162,7 @@ class MolecularGeometry(VGroup):
 
     def angle_display(self, i, j, *, color=DEFAULT.electron, radius=0.8):
         """Live 3D angle and projected circular arc between two named-by-index sites."""
-        arc = VMobject(stroke_color=color, stroke_width=2.2)
+        arc = curve(stroke_color=color, stroke_width=2.2)
         number = DecimalNumber(self.angle(i, j), num_decimal_places=1,
                                mob_class=Text, font_size=22, color=color)
         degree = Text("°", font_size=22, color=color)
@@ -174,7 +176,7 @@ class MolecularGeometry(VGroup):
             arc.set_points_as_corners(center + radius * path)
             number.set_value(self.angle(i, j)).move_to(center + (radius + 0.34) * path[15])
             degree.next_to(number, RIGHT, buff=0.035).align_to(number, [0, 1, 0])
-            display.set_z_index(18)
+            layer(display, 18)
 
         display.add_updater(update, call_updater=True)
         return display

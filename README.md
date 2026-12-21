@@ -48,6 +48,41 @@ python -m manim -ql quickstart.py ChlorineHomolysis
 
 With the default Manim settings, find the video at `media/videos/quickstart/480p15/ChlorineHomolysis.mp4`. You can also [view the quickstart file](https://github.com/hrishiwastaken/chempal/blob/main/examples/quickstart.py) or [download a wheel from GitHub Releases](https://github.com/hrishiwastaken/chempal/releases).
 
+## Accelerated rendering
+
+From an editable install of this checkout, use the ChemPal launcher with an existing Manim scene. Plain Manim scenes can use the same renderer without importing ChemPal. The usual `python -m manim` command keeps its original behavior.
+
+```sh
+python -m chempal --gpu-info
+python -m chempal render --fast -qh examples/interactions.py Overlap
+python -m chempal render --fast -qh examples/reactions.py Substitution
+```
+
+The launcher prints the OpenGL device, checks that it can draw a bond, and exports to the usual Manim media directory. It uses Cairo when hardware OpenGL 3.3 is unavailable or fails initialization. Use `--renderer cairo` for Cairo-specific scenes, or `--renderer opengl` to require OpenGL. Scene errors still surface normally.
+
+On a dual-GPU Windows laptop, check the device printed by `--gpu-info`. To request the dedicated GPU, open [Settings → System → Display → Graphics](https://support.microsoft.com/en-us/windows/hardware/display-graphics/optimizations-for-windowed-games-in-windows-11), add the Python executable printed by that command, and select **Options → High performance**. Save and run `--gpu-info` again to verify the active device. ChemPal leaves system preferences unchanged.
+
+### Choose an export mode
+
+For a fresh, long MP4 export, use `--fast`. This disables Manim's partial movie cache and keeps a single encoder open across animation steps. ChemPal tries NVIDIA NVENC, Intel Quick Sync, then CPU x264. The terminal reports the encoder that actually opened. Rendering and encoding can use different devices. Use `--encoder libx264`, `--encoder h264_qsv` or `--encoder h264_nvenc` to require a particular encoder. Explicit selection implies `--fast` and fails if that encoder cannot start.
+
+For repeated edits, omit `--fast` to reuse Manim's cached clips with CPU x264 encoding. Manim's `--disable_caching` also enables single-pass export for eligible movies. Separate section exports, transparency and formats other than MP4 keep Manim's normal segmented output. Hardware encoders use their own quality controls, so file sizes and compression artifacts can vary.
+
+### What runs on the GPU
+
+The renderer keeps vertex and index buffers on the GPU. For compatible fades and straight-path transforms it uploads the start and end geometry once and interpolates in a vertex shader. This helps most when moving many objects together. Manim still constructs the scene and commits the final object state. Custom animations, live updaters, camera motion, incompatible geometry and mixed timings use Manim's frame updates. OpenGL also batches each atomic orbital into a single mesh and reuses stationary background layers.
+
+For opaque MP4 output on OpenGL 4.3 with a compatible Manim writer, a compute shader converts frames to YUV420p or NV12. Two buffers let conversion of the next frame overlap transfer of the previous one. This transfers 1.5 bytes per pixel instead of 4. The converter requires a width divisible by 8 and an even height, including standard 720p, 1080p and 4K sizes. Other sizes use standard frame transfer. Use `--no-compute` to disable conversion while keeping GPU drawing.
+
+Cairo can be faster for short or text-heavy scenes. Stroke edges, transparency and layer ordering can look different across renderers. Compare fresh renders at the same resolution and frame rate with `--disable_caching` and use separate output directories.
+
+```sh
+python -m chempal render -qh --fps 30 --disable_caching --media_dir media/gpu examples/interactions.py Overlap
+python -m chempal render -qh --fps 30 --disable_caching --media_dir media/cpu --renderer cairo examples/interactions.py Overlap
+```
+
+Run `python -m benchmarks.compare_transforms` in the checkout to compare Manim's normal OpenGL frame updates with GPU interpolation on 231 moving dots. Both trials share one OpenGL context and the same encoding settings. The script times each 60-frame render and checks the decoded frame count. It excludes Python startup and context creation.
+
 ## Render the included examples
 
 These commands run from the repository root with ChemPal 0.3.0 or newer.

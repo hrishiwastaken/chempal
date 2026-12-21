@@ -5,6 +5,7 @@ from manim import (
     UpdateFromAlphaFunc, VGroup,
 )
 
+from ._compat import layer, order_layers
 from .drawing import DEFAULT, xyz
 from .spatial import directions, rotation
 
@@ -42,6 +43,18 @@ def filling_order(field, count, high_spin):
 
 class CrystalField(VGroup):
     """Five degenerate orbitals that split and fill on command."""
+
+    # OpenGLMobject implements these operations through split(), which is
+    # already the public name of the crystal-field animation.
+    def __len__(self):
+        return len(self.submobjects)
+
+    def __iter__(self):
+        return iter(self.submobjects)
+
+    def __getitem__(self, key):
+        items = self.submobjects[key]
+        return VGroup(*items) if isinstance(key, slice) else items
 
     def __init__(self, field="octahedral", electrons=0, *, high_spin=None, theme=DEFAULT):
         super().__init__()
@@ -133,8 +146,9 @@ class Hybridization(VGroup):
         for axis in self.axes3d:
             v = self.view @ axis
             extent = np.linalg.norm(v[:2])
-            result.add(self._lobes(v, 2.1 * extent, 0.53 * extent).set_z_index(2 + v[2]))
-        result.add(Dot(radius=0.095, color=self.theme.ink).set_z_index(5))
+            result.add(layer(self._lobes(v, 2.1 * extent, 0.53 * extent), 2 + v[2]))
+        result.add(layer(Dot(radius=0.095, color=self.theme.ink), 5))
+        order_layers(result)
         scale = self[0][0].width / 1.14
         result.scale(scale, about_point=np.zeros(3)).shift(self.get_center())
         return Transform(self, result, **kwargs)

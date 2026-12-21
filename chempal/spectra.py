@@ -5,9 +5,10 @@ from math import isfinite
 import numpy as np
 from manim import (
     Arrow, Create, Dot, DOWN, FadeIn, LEFT, Line, MoveAlongPath, RIGHT,
-    Text, UP, VGroup, VMobject,
+    Text, UP, VGroup,
 )
 
+from ._compat import curve, layer
 from .drawing import DEFAULT, _Draw, xyz
 
 TRANSITIONS = {
@@ -64,7 +65,7 @@ class AbsorptionSpectrum(VGroup):
         self.axes.add(Text("Wavelength (nm)", **font).next_to(self.axes, DOWN, buff=0.18))
         self.axes.add(Text("Absorbance (a.u.)", **font).rotate(np.pi/2)
                       .next_to(self.axes[1], LEFT, buff=0.25))
-        self.curve = VMobject(stroke_width=3.6, stroke_color=theme.ink)
+        self.curve = curve(stroke_width=3.6, stroke_color=theme.ink)
         self.curve.set_points_as_corners([pos(nm, y) for nm, y in zip(wavelengths, data)])
         self.peaks = VGroup()
         for b in self.bands:
@@ -96,7 +97,7 @@ class ElectronicTransition(VGroup):
             self.add(line, title.next_to(line, sign * UP, buff=0.32))
         self.path = Arrow(gap / 2 * DOWN + UP * 0.16, gap / 2 * UP + UP * 0.16,
                           color=color, stroke_width=3, buff=0, tip_length=0.16)
-        self.electron = Dot(self.path.get_start(), color=theme.electron, radius=0.098).set_z_index(5)
+        self.electron = layer(Dot(self.path.get_start(), color=theme.electron, radius=0.098), 5)
         self.add(self.path, self.electron)
 
     def excite(self, **kwargs):

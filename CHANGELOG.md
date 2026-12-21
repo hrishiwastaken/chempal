@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.4.0
+
+- Moved compatible Manim fades and transforms into vertex shaders, reused GPU buffers and overlapped frame conversion with readback.
+- Added `--fast` for continuous MP4 encoding with NVENC, Intel Quick Sync or CPU x264, plus `--encoder` to select a codec.
+- Added `python -m chempal render` with automatic OpenGL selection, a bond drawing check, optional GPU frame conversion, and Cairo fallback.
+- Batched OpenGL orbital faces and cached stationary layers. Added `python -m chempal --gpu-info` to check the active device.
+
 ## 0.3.1
 
 - Packaged the updated README with GitHub links that work from PyPI.

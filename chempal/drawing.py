@@ -11,6 +11,7 @@ from manim import (
     VectorizedPoint, VGroup, Write,
 )
 
+from ._compat import layer, order_layers
 from .model import Atom, Molecule, Site, angle, pair, point
 
 
@@ -43,6 +44,15 @@ class _Draw(AnimationGroup):
     def _setup_scene(self, scene):
         # Children are already in the owner. Only register the owner with Manim.
         Animation._setup_scene(self, scene)
+
+
+class _Write(Write):
+    def interpolate_submobject(self, submobject, starting_submobject, outline, alpha):
+        # OpenGL shortens partial outlines. A large time step (including a
+        # cached animation) can jump to the fill phase before all points return.
+        if alpha >= 0.5 and len(submobject.points) != len(outline.points):
+            submobject.set_points(outline.points.copy())
+        super().interpolate_submobject(submobject, starting_submobject, outline, alpha)
 
 
 def xyz(pos):
@@ -86,7 +96,7 @@ class ElectronDots(VGroup):
         super().__init__(*(Dot(tangent * i * theme.dot_radius * 1.65,
                               radius=theme.dot_radius, color=color or theme.electron)
                            for i in ([0] if count == 1 else [-1, 1])))
-        self.set_z_index(4)
+        layer(self, 4)
 
 
 class Element(VGroup):
@@ -101,7 +111,7 @@ class Element(VGroup):
         self.label = (Text(symbol, font=theme.font, font_size=theme.font_size,
                            weight="BOLD", color=color or theme.elements.get(symbol, theme.ink))
                       if symbol else VectorizedPoint())
-        self.label.set_z_index(3)
+        layer(self.label, 3)
         self.add(self.label)
         self.sites = {}
         self.charge_mark = None
@@ -120,11 +130,11 @@ class Element(VGroup):
             distance = edge_distance(self.label, v) + 0.20 * spacing
             if any(d == angle(charge_at) for _, d in self.sites):
                 distance += 0.24 * spacing
-            self.charge_mark = mark.move_to(v * distance).set_z_index(3)
+            self.charge_mark = layer(mark.move_to(v * distance), 3)
             self.add(mark)
 
     def draw(self):
-        return _Draw(self, Write(self.label), *(GrowFromCenter(s) for s in self.sites.values()),
+        return _Draw(self, _Write(self.label), *(GrowFromCenter(s) for s in self.sites.values()),
                      *([FadeIn(self.charge_mark)] if self.charge_mark is not None else []),
                      lag_ratio=0.28)
 
@@ -199,6 +209,7 @@ class Diagram(VGroup):
                 raise ValueError(f"Move {key} further apart to fit their labels")
             self.parts[("bond", *key)] = ChemicalBond(start, end, link.order, link.style, theme=theme)
         self.add(*self.parts.values())
+        order_layers(self)
         self.scale(scale, about_point=ORIGIN).shift(xyz(offset))
 
     def _gap(self, label, v):
@@ -230,7 +241,7 @@ class Diagram(VGroup):
 
     def draw(self):
         groups = []
-        for kinds, animation in [(("atom",), Write), (("bond",), Create),
+        for kinds, animation in [(("atom",), _Write), (("bond",), Create),
                                  (("pair", "radical", "charge"), GrowFromCenter)]:
             batch = [animation(part) for key, part in self.parts.items()
                      if key[0] in kinds and not isinstance(part, VectorizedPoint)]
@@ -265,7 +276,7 @@ class ElectronArrow(VGroup):
                                fill_color=color, fill_opacity=1)
         else:
             self.tip = Line(b, base + wing, color=color, stroke_width=3.1)
-        self.add(self.path, self.tip).set_z_index(5)
+        layer(self.add(self.path, self.tip), 5)
 
     def draw(self):
         return _Draw(self, Create(self.path, run_time=0.85), FadeIn(self.tip, run_time=0.15))
@@ -317,4 +328,4 @@ class Equation(VGroup):
             self.scale_to_fit_width(max_width)
 
     def draw(self):
-        return _Draw(self, Write(self.reactants), Create(self.arrow), Write(self.products))
+        return _Draw(self, _Write(self.reactants), Create(self.arrow), _Write(self.products))

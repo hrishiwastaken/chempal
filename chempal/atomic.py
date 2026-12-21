@@ -1,6 +1,7 @@
 """Phase-colored angular orbital surfaces and qualitative orbital overlap."""
 import numpy as np
-from manim import DOWN, FadeIn, LEFT, Line, Polygon, RIGHT, Text, VGroup, interpolate_color, ManimColor
+from manim import DOWN, FadeIn, LEFT, Line, ManimColor, Polygon, RIGHT, Text, VGroup
+from manim.mobject.opengl.opengl_vectorized_mobject import OpenGLVMobject
 
 from .drawing import DEFAULT
 from .spatial import rotation
@@ -24,6 +25,33 @@ ANGULAR = {
     "fx(x2-3y2)": lambda x, y, z: x * (x**2 - 3 * y**2),
     "fy(3x2-y2)": lambda x, y, z: y * (3 * x**2 - y**2),
 }
+
+
+class _OrbitalMesh(OpenGLVMobject):
+    """Batch depth-sorted quads into one Manim fill instead of thousands of polygons."""
+
+    def __init__(self, faces, colors, opacity):
+        super().__init__(fill_color="#FFFFFF", fill_opacity=opacity, stroke_width=0)
+        # Store four straight quadratic segments per face so standard Manim
+        # transforms still operate on complete curves. Only draw the interiors.
+        ends = np.roll(faces, -1, axis=1)
+        points = np.stack((faces, (faces + ends) / 2, ends), axis=2)
+        self.set_points(points.reshape(-1, 3))
+        self.face_colors = colors
+        offsets = 12 * np.arange(len(faces), dtype=np.int32)[:, None]
+        self.indices = (offsets + np.array([0, 3, 6, 0, 6, 9], dtype=np.int32)).ravel()
+
+    def get_triangulation(self, normal_vector=None):
+        if hasattr(self, "indices") and len(self.points) == len(self.indices) * 2:
+            return self.indices
+        return super().get_triangulation(normal_vector)
+
+    def get_fill_shader_data(self):
+        data = super().get_fill_shader_data()
+        if hasattr(self, "face_colors") and len(data) == 12 * len(self.face_colors):
+            # Keep the phase colors separate from Manim's animated opacity.
+            data["color"].reshape(-1, 12, 4)[:, :, :3] = self.face_colors[:, None, :]
+        return data
 
 
 class AtomicOrbital(VGroup):
@@ -50,32 +78,30 @@ class AtomicOrbital(VGroup):
         sphere = np.stack((np.sin(t) * np.cos(p), np.sin(t) * np.sin(p), np.cos(t)), axis=-1)
         angular = ANGULAR[key](*np.moveaxis(sphere, -1, 0))
         vertices = (sphere @ view.T) * (radius * abs(angular) / np.max(abs(angular)))[..., None]
-        surface = []
-        bright = [ManimColor(theme.accent), ManimColor("#B398F8")]
-        shade = ManimColor("#182640")
+        bright = np.array([ManimColor(c).to_rgb() for c in (theme.accent, "#B398F8")])
+        shade = ManimColor("#182640").to_rgb()
         light = np.array([-0.35, 0.55, 0.76])
-        for i in range(resolution):
-            for j in range(2 * resolution):
-                indices = [(i, j), (i + 1, j), (i + 1, j + 1), (i, j + 1)]
-                face = np.array([vertices[k] for k in indices])
-                normal = np.cross(face[2] - face[0], face[3] - face[1])
-                size = np.linalg.norm(normal)
-                if size < 1e-9:
-                    continue
-                # The sampling order gives outward normals. Reject the back of each lobe.
-                if normal[2] <= 0:
-                    continue
-                sign = phase * sum(angular[k] for k in indices)
-                tint = 0.36 + 0.62 * max(0, (normal / size) @ light)
-                color = interpolate_color(shade, bright[int(sign < 0)], min(1, tint))
-                depth = face[:, 2].mean()
-                face[:, 2] = 0
-                surface.append((depth, Polygon(*face, stroke_color=color, stroke_width=0.41,
-                                               stroke_opacity=opacity, fill_color=color,
-                                               fill_opacity=opacity)))
-        surface.sort(key=lambda item: item[0])
+        # The sampling order gives outward normals. Reject the back of each lobe.
+        i, j = np.indices((resolution, 2 * resolution)).reshape(2, -1, 1)
+        corners = (i + [0, 1, 1, 0], j + [0, 0, 1, 1])
+        faces = vertices[corners]
+        normals = np.cross(faces[:, 2] - faces[:, 0], faces[:, 3] - faces[:, 1])
+        sizes = np.linalg.norm(normals, axis=1)
+        visible = np.flatnonzero((sizes >= 1e-9) & (normals[:, 2] > 0))
+        depth = faces[visible, :, 2].mean(axis=1)
+        order = visible[np.argsort(depth, kind="stable")]
+        faces = faces[order]
+        faces[:, :, 2] = 0
+        sign = phase * angular[corners].sum(axis=1)[order]
+        tint = 0.36 + 0.62 * np.maximum(0, (normals[order] / sizes[order, None]) @ light)
+        colors = shade + tint[:, None] * (bright[(sign < 0).astype(int)] - shade)
         self.orbital = key
-        self.add(*(face for _, face in surface))
+        if isinstance(self, OpenGLVMobject):
+            self.add(_OrbitalMesh(faces, colors, opacity))
+        else:
+            self.add(*(Polygon(*face, color=ManimColor(rgb), stroke_width=0.41,
+                               stroke_opacity=opacity, fill_opacity=opacity)
+                       for face, rgb in zip(faces, colors)))
 
     def draw(self):
         return FadeIn(self)

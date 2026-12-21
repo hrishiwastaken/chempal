@@ -3,10 +3,11 @@ from __future__ import annotations
 
 import numpy as np
 from manim import (
-    DOWN, ORIGIN, AnimationGroup, Create, FadeIn, FadeOut, GrowFromCenter, Indicate,
+    DOWN, AnimationGroup, Create, FadeIn, FadeOut, GrowFromCenter, Indicate,
     MoveAlongPath, Scene, Text, Transform, VectorizedPoint, config,
 )
 
+from ._compat import layer, order_layers, place
 from .drawing import DEFAULT, Diagram, ElectronArrow, ElectronDots, Theme
 from .model import Molecule, Step
 
@@ -95,9 +96,8 @@ class ReactionPlayer:
             dots = ElectronDots(f.electrons, direction,
                                 theme=self.theme, color=f.color or self.theme.accent)
             dots.scale(self.scale * 1.28).move_to(arrow.path.get_start())
-            particles.append(dots.apply_points_function_about_point(placement, about_point=ORIGIN)
-                             .set_z_index(6))
-            arrow.apply_points_function_about_point(placement, about_point=ORIGIN)
+            particles.append(layer(place(dots, placement), 6))
+            place(arrow, placement)
         self.scene.play(*(arrow.draw() for arrow in arrows), run_time=draw_time)
         for f in flows:
             src = f.source
@@ -125,6 +125,7 @@ class ReactionPlayer:
         if changes:
             self.scene.play(*changes, run_time=duration)
         self.diagram.remove(*old_parts.values()).add(*new_parts.values())
+        order_layers(self.diagram)
         self.diagram.parts = new.parts
         self.diagram.elements = new.elements
         self.diagram._model = new._model
@@ -142,7 +143,7 @@ class ReactionPlayer:
             raise ValueError("arrow_hold must be nonnegative and finite")
         after = step.apply(self.state)
         placement = self._placement()
-        new = self._diagram(after).apply_points_function_about_point(placement, about_point=ORIGIN)
+        new = place(self._diagram(after), placement)
         initial = self._diagram(self.state) if step.flows else None
         arrows = [self._arrow(f, initial) for f in step.flows]
         self.show()
@@ -180,7 +181,7 @@ class ReactionPlayer:
                 # A new label or bond may only fit at the destination.
                 stationary = None
             if stationary is not None:
-                stationary.apply_points_function_about_point(placement, about_point=ORIGIN)
+                place(stationary, placement)
                 self._transition(stationary, arrows, particles, change_time * 0.4)
                 arrows, particles = [], []
                 change_time *= 0.6

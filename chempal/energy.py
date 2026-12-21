@@ -2,9 +2,10 @@
 import numpy as np
 from manim import (
     DOWN, LEFT, RIGHT, UP, Arrow, Create, Dot, FadeIn, MoveAlongPath,
-    Text, VGroup, VMobject,
+    Text, VGroup,
 )
 
+from ._compat import curve, layer
 from .drawing import DEFAULT, _Draw, xyz
 
 
@@ -32,7 +33,7 @@ class EnergyProfile(VGroup):
         xs = np.linspace(-width / 2 + inset, width / 2 - inset, len(levels))
         ys = (levels - (levels.max() + levels.min()) / 2) * (height - 1.0) / (np.ptp(levels) or 1)
         points = [xyz(p) for p in zip(xs, ys)]
-        self.curve = VMobject(stroke_color=theme.accent, stroke_width=4)
+        self.curve = curve(stroke_color=theme.accent, stroke_width=4)
         self.curve.start_new_path(points[0])
         for a, b in zip(points, points[1:]):
             handle = RIGHT * (b[0] - a[0]) * 0.45
@@ -49,7 +50,7 @@ class EnergyProfile(VGroup):
                     if i == len(points) - 1:
                         label.shift(RIGHT * label.width * 0.27)
                     self.labels.add(label)
-        self.marker = Dot(points[0], radius=0.092, color=theme.electron).set_z_index(4)
+        self.marker = layer(Dot(points[0], radius=0.092, color=theme.electron), 4)
         self.add(self.axes, self.curve, self.labels, self.marker)
 
     def draw(self):
