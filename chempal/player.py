@@ -126,7 +126,7 @@ class ReactionPlayer:
         self.diagram.elements = new.elements
 
     def step(self, step: Step, *, draw_time=0.65, travel_time=0.85,
-             change_time=0.85, hold=0.55):
+             change_time=0.85, hold=0.55, effects=()):
         """Show concurrent flows, animate the graph edit, then hold the product."""
         after = step.apply(self.state)
         placement = self._placement()
@@ -135,6 +135,9 @@ class ReactionPlayer:
         arrows = [self._arrow(f, initial) for f in step.flows]
         self.show()
         self._caption(step.label)
+        effects = tuple(effects)
+        if effects:
+            self.scene.play(*(effect.draw() for effect in effects), run_time=draw_time)
         particles = (self._animate_flows(step.flows, arrows, placement, draw_time, travel_time)
                      if arrows else [])
         moving = any(a.pos != after.atoms[k].pos for k, a in self.state.atoms.items())
@@ -158,6 +161,8 @@ class ReactionPlayer:
         self.state = after
         if hold:
             self.scene.wait(hold)
+        if effects:
+            self.scene.play(*(FadeOut(effect) for effect in effects), run_time=0.35)
         return self
 
     def play(self, *steps: Step, **timing):

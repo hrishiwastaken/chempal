@@ -1,5 +1,7 @@
 # ChemPal
 
+ChemPal is distributed under the [MIT License](LICENSE).
+
 ChemPal is a Manim Community toolkit for Lewis structures, reaction mechanisms, projected 3D stereochemistry, coordination compounds and spectroscopy. Give atoms stable IDs, draw the starting structure, then play reaction steps. Flows in one step happen together. The product of one step becomes the input to the next.
 
 ## Quick start
@@ -9,7 +11,7 @@ Use Python 3.11 or newer. The example videos were tested on Python 3.12 with Man
 To install from the release wheel, run this from the project folder.
 
 ```powershell
-python -m pip install dist/chempal-0.1.0-py3-none-any.whl
+python -m pip install dist/chempal-0.2.0-py3-none-any.whl
 ```
 
 For development and running the bundled examples, install in editable mode. Skip the first command if you already have a virtual environment.
@@ -215,6 +217,59 @@ self.play(transition.excite())
 ```
 
 `Band(kind, wavelength, sigma, height)` defines a Gaussian with center and standard deviation in nm and relative height. `chart.absorbance(nm)` sums the contributions. All sample bands are illustrative. They do not represent a measured compound. The [transition conventions](https://chem.libretexts.org/Bookshelves/Physical_and_Theoretical_Chemistry_Textbook_Maps/Supplemental_Modules_%28Physical_and_Theoretical_Chemistry%29/Spectroscopy/Electronic_Spectroscopy/Metal_to_Ligand_and_Ligand_to_Metal_Charge_Transfer_Bands) distinguish ligand-to-metal, metal-to-ligand and metal-centered excitation. The d–d cartoon uses octahedral levels.
+
+## Electronic effects and intermolecular contacts
+
+Overlays take a `Diagram`, `player.diagram` or `MolecularAssembly`. They follow atom positions as you move the underlying diagrams. Show one with `self.play(effect.draw())` and remove it with `FadeOut(effect)`. Use the optional `effects=[...]` argument to `player.step()` to show overlays through a single reaction step. Each effect is a visual annotation. The `Step` still controls changes to bonds, charges and electron occupancy.
+
+| Class | Use |
+| --- | --- |
+| `Dipole(diagram, positive, negative)` | Crossed-tail chemical dipole arrow with partial charges. Use `strength=0` and play `.polarize()` to show dipole formation. |
+| `InducedDipole(diagram, near, far, inducing_sign=1)` | A positive neighbor draws the target's electron density toward its near end. Use `inducing_sign=-1` for the reverse orientation. Animate `.polarize(to=0.8)`. |
+| `HydrogenBond(diagram, hydrogen, acceptor)` | Dotted contact from the donor's H to the acceptor. |
+| `Contact(diagram, first, second, label="Ion–dipole")` | Generic dotted marker between live sites for noncovalent interactions. |
+| `InductiveEffect(diagram, ["substituent", "neighbor", "site"], "-I")` | Arrows point toward the substituent for −I and away for +I. The display weakens along the path. |
+| `ResonanceEffect(diagram, [(source_site, target_site)], "+R")` | Curved arrows from the donor site to the acceptor site. Pass `"-R"` for withdrawal and use `Flow` for custom bends or arrowheads. |
+| `Hyperconjugation(diagram, bond("c", "h"), atom("acceptor"))` | Schematic σ → p donation. Supply a custom label and endpoints to illustrate other donor–acceptor combinations. |
+| `ResonanceForms(form_a, form_b)` | Draw contributors with a double-headed arrow. Call `.hybrid()` to show dashed delocalization and partial charge marks based on the supplied weights. |
+
+The signs follow the [IUPAC substituent conventions](https://goldbook.iupac.org/terms/view/E01996/plain). Choose the donor and acceptor explicitly for each curved arrow. The attenuation, partial charges and density dots are qualitative illustrations. See the [OpenStax treatment of intermolecular forces](https://openstax.org/books/chemistry-2e/pages/10-1-intermolecular-forces) for hydrogen bonding and induced dipoles.
+
+### Moving and assembling molecules
+
+Put each fragment in a `MolecularAssembly` to address it independently. An atom ID inside an assembly has the form `"fragment.atom"`. You can keep a contact onscreen while moving either fragment with a native Manim animation or use `assembly.approach()` for a preset translation.
+
+```python
+from chempal import Contact, Diagram, MolecularAssembly, Molecule
+from manim import RIGHT
+
+water = (Molecule().atom("o", "O", pairs=["UL", "DL"])
+         .atom("a", "H", (0.85, 0.95)).atom("b", "H", (0.85, -0.95))
+         .bond("o", "a").bond("o", "b"))
+assembly = MolecularAssembly({
+    "ion": Molecule().atom("na", "Na", charge=1),
+    "water": Diagram(water).shift(3 * RIGHT),
+})
+contact = Contact(assembly, "water.o", "ion.na", label="Ion–dipole")
+self.play(assembly.draw())
+self.play(contact.draw(), assembly.approach("water.o", "ion.na", distance=1.8))
+```
+
+Use `assembly.fragments["water"]` as a regular Manim mobject in `.animate`, `MoveAlongPath`, groups, or custom updaters. The [hydration and micelle examples](examples/interactions.py) use these same primitives. For micelles, the scene places the surfactant tails toward the oil and the heads toward the water. [OpenStax, Soap](https://openstax.org/books/organic-chemistry/pages/27-2-soap)
+
+### Orbitals and electron configurations
+
+Use `AtomicOrbital("3dz²")` for a phase-colored projection of a real angular orbital. Available shapes include s, the three p orbitals, the five d orbitals, and the seven real f orbitals. An optional `view` matrix sets the projection. The surface displays the angular shape and phase. Its radial size is controlled by `radius`. `OrbitalOverlap("pi", antibonding=True)` illustrates out-of-phase overlap by superimposing two p orbitals. [Chemistry LibreTexts, Representations of Atomic Orbitals](https://chem.libretexts.org/Courses/Northern_Michigan_University/CH_215%3A_Chemistry_of_the_Elements_Fall_2023/01%3A_Atoms_and_Electronic_Structure/1.04%3A_Representations_of_Atomic_Orbitals)
+
+```python
+from chempal import ElectronConfiguration
+
+diagram = ElectronConfiguration("Fe", charge=2, shorthand=True)
+self.play(diagram.draw())
+self.play(diagram.fill())
+```
+
+`electron_configuration("Fe", charge=2)` returns a dictionary of subshell counts. The visual uses a textbook filling order with common neutral-atom exceptions and a highest-shell-first model for removing electrons. Use explicit occupations such as `ElectronConfiguration(occupations="[Ar] 3d6")` for a specified ion, excited state, or observed configuration. Superheavy defaults use the same filling rule. [OpenStax, Electron Configurations](https://openstax.org/books/chemistry-2e/pages/6-4-electronic-structure-of-atoms-electron-configurations) · [NIST, Periodic Table](https://www.nist.gov/system/files/documents/2019/07/10/nist_periodictable_june_2019-crop.pdf)
 
 ## Scope
 
